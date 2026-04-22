@@ -46,13 +46,13 @@ node ace serve --hmr
 **One-liner (Bash — Linux/macOS):**
 
 ```bash
-git clone https://github.com/SEU_USUARIO/liveweb.git && cd liveweb && npm i && node ace migration:run && node ace serve --hmr
+git clone https://github.com/pimentelleo/liveweb.git && cd liveweb && npm i && mkdir tmp && node ace migration:run && node ace serve --hmr
 ```
 
 **One-liner (PowerShell — Windows):**
 
 ```powershell
-git clone https://github.com/SEU_USUARIO/liveweb.git; cd liveweb; npm i; node ace migration:run; node ace serve --hmr
+git clone https://github.com/pimentelleo/liveweb.git; cd liveweb; npm i; mkdir tmp; node ace migration:run; node ace serve --hmr
 ```
 
 Acesse **http://localhost:3333** no navegador.
