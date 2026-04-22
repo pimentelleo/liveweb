@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LiveWeb – Monitor de Conectividade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #263349;
+      --border: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --green: #22c55e;
+      --green-dim: rgba(34,197,94,.15);
+      --red: #ef4444;
+      --red-dim: rgba(239,68,68,.15);
+      --yellow: #f59e0b;
+      --yellow-dim: rgba(245,158,11,.15);
+      --blue: #3b82f6;
+      --gray: #475569;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .header-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .header-title span { color: var(--blue); }
+    .conn-status {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-size: .85rem;
+      color: var(--text-muted);
+    }
+    .conn-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--gray);
+      transition: background .3s;
+    }
+    .conn-dot.online  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .conn-dot.offline { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: .5; }
+    }
+    .conn-dot.online { animation: pulse 2s ease-in-out infinite; }
+
+    /* ── Summary bar ── */
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: .75rem;
+      padding: 1rem 1.5rem;
+    }
+    .summary-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: .75rem;
+      padding: .85rem 1rem;
+      text-align: center;
+      transition: background .3s;
+    }
+    .summary-label {
+      font-size: .7rem;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--text-muted);
+      margin-bottom: .25rem;
+    }
+    .summary-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+    .summary-value.green  { color: var(--green); }
+    .summary-value.red    { color: var(--red); }
+    .summary-value.blue   { color: var(--blue); }
+    .summary-value.yellow { color: var(--yellow); }
+
+    /* ── Site cards grid ── */
+    .grid {
+      display: grid;
+      gap: 1rem;
+      padding: 0 1.5rem 2rem;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 640px)  { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1024px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 1440px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+
+    /* ── Site card ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: .85rem;
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: .75rem;
+      transition: background .3s, border-color .3s, opacity .4s, transform .4s;
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    .card.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .card:hover { background: var(--card-hover); }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .site-name {
+      font-size: 1.05rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 70%;
+    }
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      font-size: .75rem;
+      font-weight: 600;
+      padding: .2rem .6rem;
+      border-radius: 999px;
+      transition: background .3s, color .3s;
+    }
+    .status-badge.online  { background: var(--green-dim); color: var(--green); }
+    .status-badge.offline { background: var(--red-dim);   color: var(--red); }
+    .status-badge.slow    { background: var(--yellow-dim); color: var(--yellow); }
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      transition: background .3s;
+    }
+    .status-dot.online  { background: var(--green); }
+    .status-dot.offline { background: var(--red); }
+    .status-dot.slow    { background: var(--yellow); }
+
+    /* Latency big number */
+    .latency-row {
+      display: flex;
+      align-items: baseline;
+      gap: .35rem;
+    }
+    .latency-value {
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1;
+      transition: color .3s;
+    }
+    .latency-unit { font-size: .85rem; color: var(--text-muted); }
+    .latency-value.green  { color: var(--green); }
+    .latency-value.yellow { color: var(--yellow); }
+    .latency-value.red    { color: var(--red); }
+    .latency-value.muted  { color: var(--text-muted); }
+
+    .avg-latency {
+      font-size: .75rem;
+      color: var(--text-muted);
+      margin-top: -.15rem;
+    }
+    .avg-latency .avg-value { font-weight: 600; }
+
+    /* Uptime bar */
+    .uptime-section { display: flex; flex-direction: column; gap: .3rem; }
+    .uptime-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: .75rem;
+      color: var(--text-muted);
+    }
+    .uptime-pct { font-weight: 600; color: var(--text); }
+    .uptime-track {
+      height: 5px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .uptime-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width .6s ease, background .3s;
+    }
+
+    /* Mini chart */
+    .chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 1px;
+      height: 40px;
+      width: 100%;
+    }
+    .chart-bar {
+      flex: 1;
+      min-width: 2px;
+      border-radius: 1px 1px 0 0;
+      transition: height .3s ease;
+    }
+    .chart-bar.green  { background: var(--green); }
+    .chart-bar.yellow { background: var(--yellow); }
+    .chart-bar.red    { background: var(--red); }
+    .chart-bar.gray   { background: var(--gray); }
+
+    /* Footer meta */
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: .7rem;
+      color: var(--text-muted);
+    }
+
+    /* ── Reconnect overlay ── */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .3s;
+    }
+    .overlay.active { opacity: 1; pointer-events: auto; }
+    .overlay-text {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-bottom: .5rem;
+    }
+    .overlay-sub {
+      color: var(--text-muted);
+      font-size: .9rem;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      width: 32px; height: 32px;
+      border: 3px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      margin-bottom: 1rem;
+    }
+
+    /* ── Empty state ── */
+    .empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 4rem 1rem;
+      color: var(--text-muted);
+    }
+    .empty-icon { font-size: 2.5rem; margin-bottom: .75rem; }
+    .empty-text { font-size: 1rem; }
+
+    /* ── Responsive summary ── */
+    @media (max-width: 639px) {
+      .summary { grid-template-columns: repeat(2, 1fr); }
+      .header { padding: .75rem 1rem; }
+      .grid   { padding: 0 1rem 1.5rem; }
+      .summary { padding: .75rem 1rem; }
+    }
+
+    /* ── Outages section ── */
+    .outages-section {
+      padding: 0 1.5rem 2rem;
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      gap: .5rem;
+    }
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+    .section-count {
+      font-size: .75rem;
+      color: var(--text-muted);
+      background: var(--border);
+      padding: .15rem .5rem;
+      border-radius: 999px;
+    }
+    .outage-filters {
+      display: flex;
+      gap: .4rem;
+      flex-wrap: wrap;
+    }
+    .filter-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: .3rem .7rem;
+      border-radius: .5rem;
+      font-size: .75rem;
+      cursor: pointer;
+      transition: all .2s;
+      font-family: inherit;
+    }
+    .filter-btn:hover { border-color: var(--blue); color: var(--text); }
+    .filter-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+    .outages-table-wrapper {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: .85rem;
+      overflow: hidden;
+    }
+    .outages-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .85rem;
+    }
+    .outages-table thead th {
+      text-align: left;
+      padding: .75rem 1rem;
+      font-size: .7rem;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      background: var(--card);
+    }
+    .outages-table tbody tr {
+      transition: background .2s;
+      border-bottom: 1px solid rgba(51,65,85,.3);
+    }
+    .outages-table tbody tr:hover { background: var(--card-hover); }
+    .outages-table tbody td {
+      padding: .65rem 1rem;
+      white-space: nowrap;
+    }
+    .outages-table tbody tr.active-outage {
+      background: var(--red-dim);
+    }
+    .outages-table tbody tr.active-outage:hover {
+      background: rgba(239,68,68,.2);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      padding: .15rem .5rem;
+      border-radius: 999px;
+      font-size: .7rem;
+      font-weight: 600;
+    }
+    .badge-active { background: var(--red-dim); color: var(--red); }
+    .badge-resolved { background: var(--green-dim); color: var(--green); }
+
+    .no-outages {
+      text-align: center;
+      padding: 2.5rem 1rem;
+      color: var(--text-muted);
+      font-size: .9rem;
+    }
+
+    .duration-cell {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 639px) {
+      .outages-section { padding: 0 1rem 1.5rem; }
+      .outages-table-wrapper { overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div style="display:flex;align-items:center;gap:1rem;">
+      <div class="header-title"><span>Live</span>Web</div>
+      <a href="/relatorio" style="color:var(--text-muted);font-size:.8rem;text-decoration:none;transition:color .2s;" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--text-muted)'">📊 Relatório</a>
+    </div>
+    <div class="conn-status">
+      <span id="connLabel">Conectando...</span>
+      <div id="connDot" class="conn-dot"></div>
+    </div>
+  </header>
+
+  <!-- Summary bar -->
+  <section class="summary">
+    <div class="summary-card">
+      <div class="summary-label">Sites Online</div>
+      <div class="summary-value green" id="sumUp">--</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-label">Sites Offline</div>
+      <div class="summary-value red" id="sumDown">--</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-label">Latência Média</div>
+      <div class="summary-value blue" id="sumLatency">-- ms</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-label">Duração da Sessão</div>
+      <div class="summary-value yellow" id="sumDuration">--:--</div>
+    </div>
+  </section>
+
+  <!-- Site cards -->
+  <section class="grid" id="grid">
+    <div class="empty">
+      <div class="empty-icon">📡</div>
+      <div class="empty-text">Aguardando dados do servidor...</div>
+    </div>
+  </section>
+
+  <!-- Outage History -->
+  <section class="outages-section" id="outagesSection" style="display:none;">
+    <div class="section-header">
+      <div class="section-title">
+        🔴 Histórico de Quedas
+        <span class="section-count" id="outageCount">0</span>
+      </div>
+      <div class="outage-filters" id="outageFilters">
+        <button class="filter-btn active" data-filter="all">Todas</button>
+        <button class="filter-btn" data-filter="active">Ativas agora</button>
+      </div>
+    </div>
+    <div class="outages-table-wrapper">
+      <table class="outages-table">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Site</th>
+            <th>Início</th>
+            <th>Fim</th>
+            <th>Duração</th>
+          </tr>
+        </thead>
+        <tbody id="outageTableBody">
+          <tr><td colspan="5" class="no-outages">Nenhuma queda registrada ainda ✅</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Reconnect overlay -->
+  <div class="overlay" id="overlay">
+    <div class="spinner"></div>
+    <div class="overlay-text">Reconectando...</div>
+    <div class="overlay-sub" id="overlayCountdown"></div>
+  </div>
+
+  <script>
+    /* ─── State ─── */
+    let ws = null
+    let reconnectDelay = 1000
+    let reconnectTimer = null
+    let countdownInterval = null
+    let sessionStart = null
+    let lastData = null
+    let cardElements = {}
+    let outageFilter = 'all'
+
+    /* ─── Helpers ─── */
+    const $ = (id) => document.getElementById(id)
+
+    function relativeTime(iso) {
+      const diff = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000))
+      if (diff < 5)  return 'agora'
+      if (diff < 60) return `há ${diff}s`
+      if (diff < 3600) return `há ${Math.floor(diff / 60)}min`
+      return `há ${Math.floor(diff / 3600)}h`
+    }
+
+    function formatDuration(ms) {
+      const s = Math.floor(ms / 1000)
+      const h = Math.floor(s / 3600)
+      const m = Math.floor((s % 3600) / 60)
+      const sec = s % 60
+      const pad = (n) => String(n).padStart(2, '0')
+      return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`
+    }
+
+    function latencyColor(lat) {
+      if (lat === null || lat === undefined) return 'muted'
+      if (lat < 500)  return 'green'
+      if (lat <= 1000) return 'yellow'
+      return 'red'
+    }
+
+    function barColorClass(lat) {
+      if (lat === null || lat === undefined) return 'gray'
+      if (lat < 500)  return 'green'
+      if (lat <= 1000) return 'yellow'
+      return 'red'
+    }
+
+    function uptimeColor(pct) {
+      if (pct >= 95) return 'var(--green)'
+      if (pct >= 80) return 'var(--yellow)'
+      return 'var(--red)'
+    }
+
+    function statusLabel(status) {
+      if (status === 'online')  return 'Online'
+      if (status === 'offline') return 'Offline'
+      return 'Lento'
+    }
+
+    /* ─── Connection ─── */
+    function connect() {
+      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+      ws = new WebSocket(`${protocol}//${location.host}/ws`)
+
+      ws.onopen = () => {
+        reconnectDelay = 1000
+        clearCountdown()
+        updateConnectionStatus(true)
+      }
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data)
+          lastData = data
+          if (data.summary && data.summary.startedAt) {
+            sessionStart = new Date(data.summary.startedAt)
+          }
+          updateDashboard(data)
+        } catch (e) { /* ignore malformed */ }
+      }
+
+      ws.onclose = () => {
+        updateConnectionStatus(false)
+        scheduleReconnect()
+      }
+
+      ws.onerror = () => {
+        ws.close()
+      }
+    }
+
+    function scheduleReconnect() {
+      let remaining = Math.ceil(reconnectDelay / 1000)
+      $('overlayCountdown').textContent = `Tentando novamente em ${remaining}s...`
+      clearCountdown()
+      countdownInterval = setInterval(() => {
+        remaining--
+        if (remaining > 0) {
+          $('overlayCountdown').textContent = `Tentando novamente em ${remaining}s...`
+        } else {
+          $('overlayCountdown').textContent = 'Conectando...'
+          clearInterval(countdownInterval)
+        }
+      }, 1000)
+
+      reconnectTimer = setTimeout(() => {
+        connect()
+      }, reconnectDelay)
+      reconnectDelay = Math.min(reconnectDelay * 2, 30000)
+    }
+
+    function clearCountdown() {
+      if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null }
+      if (reconnectTimer)    { clearTimeout(reconnectTimer); reconnectTimer = null }
+    }
+
+    function updateConnectionStatus(connected) {
+      const dot = $('connDot')
+      const label = $('connLabel')
+      const overlay = $('overlay')
+
+      if (connected) {
+        dot.className = 'conn-dot online'
+        label.textContent = 'Conectado'
+        overlay.classList.remove('active')
+      } else {
+        dot.className = 'conn-dot offline'
+        label.textContent = 'Desconectado'
+        overlay.classList.add('active')
+      }
+    }
+
+    /* ─── Dashboard update ─── */
+    function updateDashboard(data) {
+      // Summary
+      if (data.summary) {
+        $('sumUp').textContent = data.summary.sitesUp
+        $('sumDown').textContent = data.summary.sitesDown
+        $('sumLatency').textContent = data.summary.avgLatency != null
+          ? `${Math.round(data.summary.avgLatency)} ms`
+          : '-- ms'
+      }
+
+      // Outages
+      updateOutages(data.outages)
+
+      // Sites
+      if (!data.sites || data.sites.length === 0) return
+
+      const grid = $('grid')
+
+      // Track which URLs are present
+      const currentUrls = new Set(data.sites.map(s => s.url))
+
+      // Remove cards no longer present
+      Object.keys(cardElements).forEach(url => {
+        if (!currentUrls.has(url)) {
+          cardElements[url].remove()
+          delete cardElements[url]
+        }
+      })
+
+      // Clear empty state if needed
+      const empty = grid.querySelector('.empty')
+      if (empty) empty.remove()
+
+      data.sites.forEach((site, i) => {
+        let card = cardElements[site.url]
+        if (!card) {
+          card = createCard(site)
+          grid.appendChild(card)
+          cardElements[site.url] = card
+          // Trigger fade-in
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => card.classList.add('visible'))
+          })
+        }
+        updateCard(card, site)
+      })
+    }
+
+    function createCard(site) {
+      const card = document.createElement('div')
+      card.className = 'card'
+      card.innerHTML = `
+        <div class="card-header">
+          <div class="site-name" title="${escapeHtml(site.url)}">${escapeHtml(site.name)}</div>
+          <div class="status-badge">
+            <div class="status-dot"></div>
+            <span class="status-text"></span>
+          </div>
+        </div>
+        <div class="latency-row">
+          <span class="latency-value"></span>
+          <span class="latency-unit">ms</span>
+        </div>
+        <div class="avg-latency">Média: <span class="avg-value">--</span> ms</div>
+        <div class="uptime-section">
+          <div class="uptime-header">
+            <span>Disponibilidade</span>
+            <span class="uptime-pct"></span>
+          </div>
+          <div class="uptime-track"><div class="uptime-fill"></div></div>
+        </div>
+        <div class="chart" data-chart></div>
+        <div class="card-footer">
+          <span class="last-check"></span>
+          <span class="checks-count"></span>
+        </div>
+      `
+      return card
+    }
+
+    function updateCard(card, site) {
+      // Status badge
+      const badge = card.querySelector('.status-badge')
+      const dot   = card.querySelector('.status-dot')
+      const stxt  = card.querySelector('.status-text')
+      badge.className = `status-badge ${site.status}`
+      dot.className   = `status-dot ${site.status}`
+      stxt.textContent = statusLabel(site.status)
+
+      // Latency
+      const lv = card.querySelector('.latency-value')
+      if (site.latency !== null && site.latency !== undefined) {
+        lv.textContent = Math.round(site.latency)
+        lv.className = `latency-value ${latencyColor(site.latency)}`
+        card.querySelector('.latency-unit').style.display = ''
+      } else {
+        lv.textContent = '---'
+        lv.className = 'latency-value muted'
+        card.querySelector('.latency-unit').style.display = 'none'
+      }
+
+      // Average latency
+      const avgEl = card.querySelector('.avg-value')
+      if (site.avgLatency !== null && site.avgLatency !== undefined) {
+        avgEl.textContent = Math.round(site.avgLatency)
+      } else {
+        avgEl.textContent = '--'
+      }
+
+      // Uptime
+      const pct = site.uptime != null ? site.uptime : 0
+      card.querySelector('.uptime-pct').textContent = `${pct.toFixed(1)}%`
+      const fill = card.querySelector('.uptime-fill')
+      fill.style.width = `${pct}%`
+      fill.style.background = uptimeColor(pct)
+
+      // Chart
+      const chart = card.querySelector('[data-chart]')
+      renderChart(chart, site.history || [])
+
+      // Footer
+      card.querySelector('.last-check').textContent = site.lastCheck
+        ? `Última verificação: ${relativeTime(site.lastCheck)}`
+        : ''
+      card.querySelector('.checks-count').textContent = site.checksTotal != null
+        ? `Verificações: ${site.checksUp}/${site.checksTotal}`
+        : ''
+    }
+
+    function renderChart(container, history) {
+      const maxVal = Math.max(100, ...history.filter(v => v !== null && v !== undefined))
+
+      // Reuse or create bars
+      while (container.children.length > history.length) {
+        container.removeChild(container.lastChild)
+      }
+      while (container.children.length < history.length) {
+        const bar = document.createElement('div')
+        bar.className = 'chart-bar gray'
+        container.appendChild(bar)
+      }
+
+      history.forEach((val, i) => {
+        const bar = container.children[i]
+        if (val === null || val === undefined) {
+          bar.style.height = '3px'
+          bar.className = 'chart-bar gray'
+        } else {
+          const h = Math.max(3, (val / maxVal) * 100)
+          bar.style.height = `${h}%`
+          bar.className = `chart-bar ${barColorClass(val)}`
+        }
+      })
+    }
+
+    /* ─── Outage table ─── */
+    function updateOutages(outages) {
+      if (!outages) return
+
+      const section = $('outagesSection')
+      const tbody = $('outageTableBody')
+      const countEl = $('outageCount')
+
+      const allOutages = [...(outages.active || []), ...(outages.recent || [])]
+
+      if (allOutages.length > 0 || outages.totalCount > 0) {
+        section.style.display = ''
+      }
+
+      countEl.textContent = outages.totalCount || allOutages.length
+
+      let filtered = allOutages
+      if (outageFilter === 'active') {
+        filtered = allOutages.filter(o => o.isActive)
+      }
+
+      if (filtered.length === 0) {
+        const msg = outageFilter === 'active'
+          ? 'Nenhuma queda ativa no momento ✅'
+          : 'Nenhuma queda registrada ainda ✅'
+        tbody.innerHTML = `<tr><td colspan="5" class="no-outages">${msg}</td></tr>`
+        return
+      }
+
+      filtered.sort((a, b) => {
+        if (a.isActive && !b.isActive) return -1
+        if (!a.isActive && b.isActive) return 1
+        return new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+      })
+
+      tbody.innerHTML = filtered.map(o => {
+        const rowClass = o.isActive ? 'active-outage' : ''
+        const badge = o.isActive
+          ? '<span class="badge badge-active">● Em queda</span>'
+          : '<span class="badge badge-resolved">● Resolvida</span>'
+
+        const startTime = formatDateTime(o.startedAt)
+        const endTime = o.endedAt ? formatDateTime(o.endedAt) : '—'
+
+        let duration = '—'
+        if (o.durationSeconds != null) {
+          duration = formatOutageDuration(o.durationSeconds)
+        } else if (o.isActive) {
+          const elapsed = Math.floor((Date.now() - new Date(o.startedAt).getTime()) / 1000)
+          duration = formatOutageDuration(elapsed) + ' ⏱️'
+        }
+
+        return `<tr class="${rowClass}">
+          <td>${badge}</td>
+          <td><strong>${escapeHtml(o.siteName)}</strong></td>
+          <td>${startTime}</td>
+          <td>${endTime}</td>
+          <td class="duration-cell">${duration}</td>
+        </tr>`
+      }).join('')
+    }
+
+    function formatDateTime(iso) {
+      const d = new Date(iso)
+      const pad = n => String(n).padStart(2, '0')
+      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+    }
+
+    function formatOutageDuration(seconds) {
+      if (seconds < 60) return `${seconds}s`
+      if (seconds < 3600) {
+        const m = Math.floor(seconds / 60)
+        const s = seconds % 60
+        return `${m}min ${s}s`
+      }
+      const h = Math.floor(seconds / 3600)
+      const m = Math.floor((seconds % 3600) / 60)
+      return `${h}h ${m}min`
+    }
+
+    // Filter buttons
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-btn')
+      if (!btn) return
+      outageFilter = btn.dataset.filter
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'))
+      btn.classList.add('active')
+      if (lastData && lastData.outages) {
+        updateOutages(lastData.outages)
+      }
+    })
+
+    function escapeHtml(str) {
+      const d = document.createElement('div')
+      d.textContent = str
+      return d.innerHTML
+    }
+
+    /* ─── Session timer ─── */
+    setInterval(() => {
+      if (sessionStart) {
+        $('sumDuration').textContent = formatDuration(Date.now() - sessionStart.getTime())
+      }
+    }, 1000)
+
+    /* ─── Periodically refresh relative times ─── */
+    setInterval(() => {
+      if (lastData && lastData.sites) {
+        lastData.sites.forEach(site => {
+          const card = cardElements[site.url]
+          if (card && site.lastCheck) {
+            card.querySelector('.last-check').textContent =
+              `Última verificação: ${relativeTime(site.lastCheck)}`
+          }
+        })
+      }
+    }, 5000)
+
+    /* ─── Update active outage durations ─── */
+    setInterval(() => {
+      if (lastData && lastData.outages && lastData.outages.active && lastData.outages.active.length > 0) {
+        updateOutages(lastData.outages)
+      }
+    }, 1000)
+
+    /* ─── Boot ─── */
+    connect()
+  </script>
+</body>
+</html>

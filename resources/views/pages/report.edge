@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LiveWeb – Relatório de Quedas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #263349;
+      --border: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --green: #22c55e;
+      --green-dim: rgba(34,197,94,.15);
+      --red: #ef4444;
+      --red-dim: rgba(239,68,68,.15);
+      --yellow: #f59e0b;
+      --yellow-dim: rgba(245,158,11,.15);
+      --blue: #3b82f6;
+      --gray: #475569;
+    }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      flex-wrap: wrap;
+      gap: .75rem;
+    }
+    .header-left { display: flex; align-items: center; gap: 1rem; }
+    .header-title { font-size: 1.35rem; font-weight: 700; }
+    .header-title span { color: var(--blue); }
+    .back-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: .85rem;
+      display: flex;
+      align-items: center;
+      gap: .3rem;
+      transition: color .2s;
+    }
+    .back-link:hover { color: var(--text); }
+    .header-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .5rem 1rem;
+      border-radius: .5rem;
+      font-size: .85rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      transition: all .2s;
+      text-decoration: none;
+      font-family: inherit;
+    }
+    .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-secondary { background: var(--card); color: var(--text); }
+    .btn-secondary:hover { background: var(--card-hover); }
+
+    /* Filters */
+    .filters {
+      display: flex;
+      gap: .75rem;
+      padding: 1rem 1.5rem;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+    .filter-group { display: flex; flex-direction: column; gap: .25rem; }
+    .filter-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .filter-input {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: .45rem .75rem;
+      border-radius: .5rem;
+      font-size: .85rem;
+      font-family: inherit;
+    }
+    .filter-input:focus { outline: none; border-color: var(--blue); }
+
+    /* Summary cards */
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: .75rem;
+      padding: .5rem 1.5rem 1rem;
+    }
+    .summary-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: .75rem;
+      padding: .85rem 1rem;
+      text-align: center;
+    }
+    .summary-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); margin-bottom: .25rem; }
+    .summary-value { font-size: 1.5rem; font-weight: 700; }
+    .summary-value.red { color: var(--red); }
+    .summary-value.yellow { color: var(--yellow); }
+    .summary-value.blue { color: var(--blue); }
+
+    /* Site breakdown */
+    .breakdown {
+      padding: 0 1.5rem 1rem;
+    }
+    .site-group {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: .85rem;
+      margin-bottom: 1rem;
+      overflow: hidden;
+    }
+    .site-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .site-group-header:hover { background: var(--card-hover); }
+    .site-group-name { font-weight: 700; font-size: 1rem; }
+    .site-group-stats {
+      display: flex;
+      gap: 1rem;
+      font-size: .8rem;
+      color: var(--text-muted);
+    }
+    .site-group-stats strong { color: var(--red); }
+
+    .site-outages-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .85rem;
+    }
+    .site-outages-table thead th {
+      text-align: left;
+      padding: .6rem 1rem;
+      font-size: .7rem;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--text-muted);
+      border-bottom: 1px solid rgba(51,65,85,.3);
+      background: rgba(15,23,42,.3);
+    }
+    .site-outages-table tbody tr {
+      border-bottom: 1px solid rgba(51,65,85,.2);
+      transition: background .2s;
+    }
+    .site-outages-table tbody tr:hover { background: var(--card-hover); }
+    .site-outages-table tbody td { padding: .55rem 1rem; }
+    .site-outages-table tbody tr.active-row { background: var(--red-dim); }
+
+    .badge { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .5rem; border-radius: 999px; font-size: .7rem; font-weight: 600; }
+    .badge-active { background: var(--red-dim); color: var(--red); }
+    .badge-resolved { background: var(--green-dim); color: var(--green); }
+
+    .duration-highlight { font-weight: 600; color: var(--yellow); font-variant-numeric: tabular-nums; }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 4rem 1rem;
+      color: var(--text-muted);
+    }
+    .empty-state-icon { font-size: 3rem; margin-bottom: .75rem; }
+
+    /* Print styles */
+    @media print {
+      body { background: #fff; color: #000; }
+      .header, .filters { background: #fff; border-color: #ddd; }
+      .summary-card, .site-group { background: #f9f9f9; border-color: #ddd; }
+      .btn { display: none !important; }
+      .back-link { display: none !important; }
+      .summary-value, .summary-label, .site-group-name, .site-group-stats,
+      .site-outages-table thead th, .site-outages-table tbody td,
+      .header-title { color: #000 !important; }
+      .site-group-stats strong { color: #c00 !important; }
+      .badge-active { background: #fee; color: #c00; }
+      .badge-resolved { background: #efe; color: #060; }
+      .duration-highlight { color: #960; }
+      :root {
+        --text-muted: #666;
+      }
+    }
+
+    @media (max-width: 639px) {
+      .header, .filters, .summary, .breakdown { padding-left: 1rem; padding-right: 1rem; }
+      .site-group-header { flex-direction: column; align-items: flex-start; gap: .4rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-left">
+      <div class="header-title"><span>Live</span>Web</div>
+      <a href="/" class="back-link">← Voltar ao monitor</a>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-secondary" onclick="window.print()">🖨️ Imprimir</button>
+      <a class="btn btn-primary" id="exportBtn" href="/api/outages/export">📊 Exportar Excel</a>
+    </div>
+  </header>
+
+  <form class="filters" method="GET" action="/relatorio">
+    <div class="filter-group">
+      <label class="filter-label">Data Início</label>
+      <input type="date" name="start" class="filter-input" value="{{ periodStart || '' }}" />
+    </div>
+    <div class="filter-group">
+      <label class="filter-label">Data Fim</label>
+      <input type="date" name="end" class="filter-input" value="{{ periodEnd || '' }}" />
+    </div>
+    <button type="submit" class="btn btn-secondary">Filtrar</button>
+  </form>
+
+  <section class="summary" id="summary"></section>
+
+  <section class="breakdown" id="breakdown"></section>
+
+  <script>
+    const rawOutages = {{{ JSON.stringify(outages) }}}
+    const rawGrouped = {{{ JSON.stringify(grouped) }}}
+    const totalOutages = {{ totalOutages }}
+
+    function formatDt(iso) {
+      if (!iso) return '—'
+      const d = new Date(iso)
+      const pad = n => String(n).padStart(2, '0')
+      return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+    }
+
+    function formatDur(seconds) {
+      if (seconds == null) return '—'
+      if (seconds < 60) return `${seconds}s`
+      if (seconds < 3600) {
+        const m = Math.floor(seconds / 60)
+        const s = seconds % 60
+        return `${m}min ${s}s`
+      }
+      const h = Math.floor(seconds / 3600)
+      const m = Math.floor((seconds % 3600) / 60)
+      return `${h}h ${m}min`
+    }
+
+    function escapeHtml(str) {
+      const d = document.createElement('div')
+      d.textContent = str
+      return d.innerHTML
+    }
+
+    // Render summary
+    const sites = Object.keys(rawGrouped)
+    let totalDowntime = 0
+    let longestOutage = 0
+    for (const url of sites) {
+      const g = rawGrouped[url]
+      totalDowntime += g.totalDowntime || 0
+      for (const o of g.outages) {
+        if (o.durationSeconds && o.durationSeconds > longestOutage) {
+          longestOutage = o.durationSeconds
+        }
+      }
+    }
+
+    const activeCount = rawOutages.filter(o => o.isActive).length
+
+    document.getElementById('summary').innerHTML = `
+      <div class="summary-card">
+        <div class="summary-label">Total de Quedas</div>
+        <div class="summary-value red">${totalOutages}</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">Sites Afetados</div>
+        <div class="summary-value blue">${sites.length}</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">Tempo Total Offline</div>
+        <div class="summary-value yellow">${formatDur(totalDowntime)}</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">Maior Queda</div>
+        <div class="summary-value yellow">${formatDur(longestOutage)}</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">Quedas Ativas</div>
+        <div class="summary-value ${activeCount > 0 ? 'red' : 'blue'}">${activeCount}</div>
+      </div>
+    `
+
+    // Render breakdown by site
+    const breakdownEl = document.getElementById('breakdown')
+
+    if (totalOutages === 0) {
+      breakdownEl.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">✅</div>
+          <p>Nenhuma queda registrada no período selecionado.</p>
+        </div>
+      `
+    } else {
+      // Sort sites by totalDowntime desc
+      const sortedSites = sites.sort((a, b) => (rawGrouped[b].totalDowntime || 0) - (rawGrouped[a].totalDowntime || 0))
+
+      breakdownEl.innerHTML = sortedSites.map(url => {
+        const g = rawGrouped[url]
+        const rows = g.outages.map(o => {
+          const badge = o.isActive
+            ? '<span class="badge badge-active">● Em queda</span>'
+            : '<span class="badge badge-resolved">● Resolvida</span>'
+          const rowClass = o.isActive ? 'active-row' : ''
+          let dur = '—'
+          if (o.durationSeconds != null) {
+            dur = formatDur(o.durationSeconds)
+          } else if (o.isActive) {
+            const elapsed = Math.floor((Date.now() - new Date(o.startedAt).getTime()) / 1000)
+            dur = formatDur(elapsed) + ' ⏱️'
+          }
+          return `<tr class="${rowClass}">
+            <td>${badge}</td>
+            <td>${formatDt(o.startedAt)}</td>
+            <td>${formatDt(o.endedAt)}</td>
+            <td class="duration-highlight">${dur}</td>
+          </tr>`
+        }).join('')
+
+        return `<div class="site-group">
+          <div class="site-group-header">
+            <div class="site-group-name">${escapeHtml(g.siteName)}</div>
+            <div class="site-group-stats">
+              <span><strong>${g.outages.length}</strong> queda(s)</span>
+              <span>Total offline: <strong>${formatDur(g.totalDowntime)}</strong></span>
+            </div>
+          </div>
+          <table class="site-outages-table">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Início</th>
+                <th>Fim</th>
+                <th>Duração</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`
+      }).join('')
+    }
+
+    // Update export link with date filters
+    const params = new URLSearchParams(window.location.search)
+    const exportUrl = new URL('/api/outages/export', window.location.origin)
+    if (params.get('start')) exportUrl.searchParams.set('start', params.get('start'))
+    if (params.get('end')) exportUrl.searchParams.set('end', params.get('end'))
+    document.getElementById('exportBtn').href = exportUrl.toString()
+  </script>
+</body>
+</html>
